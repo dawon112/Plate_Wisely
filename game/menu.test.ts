@@ -17,6 +17,7 @@ function matrix(counts: number[][]): Matrix {
       id: `b${i}`,
       slug: `b${i}`,
       name: `브랜드 ${i}`,
+      rank: i + 1,
       cells: MODELS.map((model_id, m) => ({ model_id, trials: 32, mentions: mentions[m] })),
     })),
   };

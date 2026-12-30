@@ -9,6 +9,7 @@ export interface Matrix {
     id: string;
     slug: string;
     name: string;
+    rank: number;
     cells: { model_id: string; trials: number; mentions: number }[];
   }[];
 }
@@ -59,6 +60,7 @@ export function buildBuffet(matrix: Matrix): Buffet | null {
       id: row.id,
       slug: row.slug,
       name: row.name,
+      rank: row.rank,
       mentions: bosses.map((boss) => count(row, boss.id)),
     }));
   return {

@@ -98,7 +98,7 @@ export function createLayout(foods: Food[], random: () => number = Math.random):
   // 남은 칸에는 손님 식탁을 나눠 놓습니다.
   const free = cells.slice(used.length);
   const guestSeats = free.flatMap((cell, i) => {
-    const count = Math.floor((GUESTS.max + free.length - 1 - i) / free.length);
+    const count = Math.floor((GUESTS.tables + free.length - 1 - i) / free.length);
     const { x, y } = center(cell);
     const middle = x + jitter((CELL.w - count * TABLE_SLOT) / 2 - 10);
     return Array.from({ length: count }, (_, slot) => {

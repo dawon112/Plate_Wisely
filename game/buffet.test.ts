@@ -45,7 +45,7 @@ test("어떤 배치에서도 모든 음식과 내 자리까지 걸어갈 수 있
 test("음식대와 식탁은 방 안에 있고 서로 겹치지 않는다", () => {
   for (const layout of LAYOUTS) {
     const boxes = layout.obstacles;
-    assert.equal(layout.guestSeats.length, GUESTS.max);
+    assert.equal(layout.guestSeats.length, GUESTS.tables);
     boxes.forEach((a, i) => {
       assert.ok(a.x > 0 && a.y > ROOM.wall && a.x + a.w < ROOM.w && a.y + a.h < ROOM.h);
       for (const b of boxes.slice(i + 1)) {

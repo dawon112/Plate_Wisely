@@ -20,6 +20,9 @@ export const FOOD = {
   angularDamping: 4,
 };
 
+/** 무사히 담은 음식마다 주는 점수. 여기에 사장이 그 브랜드를 말한 횟수를 더합니다. */
+export const BASE_SCORE = 1;
+
 export const TONGS = {
   /** 가장 높은 음식 위로 집게가 떠 있는 높이. 늘리면 어려워집니다. */
   clearance: 0.9,
@@ -49,8 +52,8 @@ export const VISIT = {
 
 /** 뷔페를 돌아다니는 손님. 부딪히면 게임 오버입니다. */
 export const GUESTS = {
-  /** 가장 많을 때의 손님 수. 손님 식탁도 이만큼 놓입니다. */
-  max: 5,
+  /** 손님 식탁 수. 손님은 비어 있는 식탁에서 이용 시간이 끝날 때까지 계속 나타납니다. */
+  tables: 5,
   /** 첫 손님이 나타나는 시간(초)과, 그 뒤 한 명씩 늘어나는 간격(초). 줄이면 어려워집니다. */
   firstAt: 8,
   every: 10,

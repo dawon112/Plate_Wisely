@@ -46,6 +46,8 @@ export interface Food {
   slug: string;
   /** 브랜드 이름 */
   name: string;
+  /** 모든 AI를 합친 GenRank 분야 순위 */
+  rank: number;
   /** 사장별로 최근 4주 답변에서 이 브랜드를 말한 횟수. Buffet.bosses와 순서가 같습니다. */
   mentions: number[];
 }

@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Spot } from "@/game/buffet";
 import { BuffetScene } from "@/game/buffetScene";
-import { VISIT } from "@/game/config";
+import { BASE_SCORE, VISIT } from "@/game/config";
 import { dealDishes, type Buffet } from "@/game/foods";
 import { brandUrl } from "@/game/genrankLinks";
 import { LAST_BOSS } from "@/game/menu";
 import type { PlateScene, PlateState } from "@/game/plateScene";
-import { scorePlate } from "@/game/score";
+import { rankFoods, scorePlate } from "@/game/score";
 import Chef from "./Chef";
 import Source from "./Source";
 
@@ -44,9 +44,6 @@ export default function Game({ buffet: menu, bossIndex }: { buffet: Buffet; boss
   const landed = phase === "settling" ? dropped.slice(0, -1) : dropped;
   const { kept, total } = scorePlate(foods, landed, bossIndex);
   const boss = bosses[bossIndex];
-  const missed = foods
-    .filter((f) => !dropped.some((d) => d.id === f.id))
-    .sort((a, b) => b.mentions[bossIndex] - a.mentions[bossIndex])[0];
 
   // 새로고침하면 서버가 이 값을 보고 다른 사장을 고릅니다.
   useEffect(() => {
@@ -242,26 +239,36 @@ export default function Game({ buffet: menu, bossIndex }: { buffet: Buffet; boss
             총 <strong>{total}</strong>점
           </h2>
           <p className="fine">
-            점수는 {boss.name}의 최근 4주 답변 {boss.trials}개에서 브랜드가 나온 횟수예요. 품질이나 판매
-            순위가 아닙니다.
-            {missed && missed.mentions[bossIndex] > 0 && (
-              <>
-                {" "}
-                안 담은 음식 중에는 {missed.name}({missed.mentions[bossIndex]}번)이 가장 높았어요.
-              </>
-            )}
+            담은 음식 {kept.length}개로 {kept.length * BASE_SCORE}점, 사장님이 말한 횟수로 {total - kept.length * BASE_SCORE}점이에요.
+            <br />
+            횟수는 {boss.name}의 최근 4주 답변 {boss.trials}개에서 브랜드가 나온 횟수예요. 품질이나 판매 순위가 아닙니다.
             {reloadHint}
           </p>
-          <ul className="lists">
-            {kept.map((food) => (
-              <li key={food.id}>
-                <a href={brandUrl(food.slug)} target="_blank" rel="noopener">
-                  {food.name}
-                </a>
-                <b>+{food.mentions[bossIndex]}</b>
-              </li>
-            ))}
-          </ul>
+          <h3>
+            {boss.name}의 추천 순위 <small>
+              n번은 사장님이 말한 횟수예요. 횟수가 같으면 GenRank 순위가 높은 브랜드가 먼저예요.
+            </small>
+          </h3>
+          <div className="ranking" tabIndex={0} role="region" aria-label="전체 순위">
+            <ol>
+              {rankFoods(foods, bossIndex).map((food, i) => {
+                const mine = kept.includes(food);
+                return (
+                  <li key={food.id} className={mine ? "mine" : undefined} style={{ "--i": i } as CSSProperties}>
+                    <span className="rank">{i + 1}위</span>
+                    <a href={brandUrl(food.slug)} target="_blank" rel="noopener">
+                      {food.name}
+                    </a>
+                    {mine && <span className="sr-only">담음</span>}
+                    <b>
+                      {food.mentions[bossIndex]}번
+                      {mine && ` · +${BASE_SCORE + food.mentions[bossIndex]}점`}
+                    </b>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
           {again}
         </section>
       )}

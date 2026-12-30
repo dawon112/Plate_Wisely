@@ -5,5 +5,6 @@ export const sampleFoods: Food[] = Array.from({ length: 30 }, (_, i) => ({
   id: `f${i}`,
   slug: `f${i}`,
   name: `음식 ${i}`,
+  rank: i + 1,
   mentions: [i % 10, 9 - (i % 10)],
 }));

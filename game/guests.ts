@@ -1,8 +1,10 @@
 import { PLAYER, ROOM, isBlocked, type Facing, type Layout, type Point } from "./buffet.ts";
-import { GUESTS } from "./config.ts";
+import { GUESTS, VISIT } from "./config.ts";
 
 export interface Guest {
-  /** 몇 번째 자리에서 나온 손님인지. 생김새도 이 번호로 정합니다. */
+  /** 몇 번째로 온 손님인지. 생김새를 이 번호로 정합니다. */
+  order: number;
+  /** 몇 번째 자리에서 나왔는지 */
   seat: number;
   at: Point;
   facing: Facing;
@@ -53,8 +55,10 @@ export class Crowd {
       for (const guest of this.guests) guest.moving = false;
       return;
     }
-    const due = Math.floor((this.clock - GUESTS.firstAt) / GUESTS.every) + 1;
-    if (this.guests.length < Math.min(GUESTS.max, due)) this.spawn(player);
+    // 이용 시간이 끝나면 더 오지 않습니다.
+    const open = Math.min(this.clock, VISIT.limitMinutes / VISIT.minutesPerSecond);
+    const due = Math.floor((open - GUESTS.firstAt) / GUESTS.every) + 1;
+    if (this.guests.length < due) this.spawn(player);
     for (const guest of this.guests) this.act(guest, dt, player);
   }
 
@@ -67,12 +71,13 @@ export class Crowd {
     const free = this.layout.guestSeats
       .map((seat, i) => ({ seat: seat.at, i }))
       .filter(({ seat, i }) => {
-        const used = this.guests.some((g) => g.seat === i);
+        const used = this.guests.some((g) => g.seated && g.seat === i);
         return !used && distance(seat, player) > GUESTS.safeDistance;
       });
     if (free.length === 0) return;
     const { seat, i } = this.pick(free);
     this.guests.push({
+      order: this.guests.length,
       seat: i,
       at: seat,
       facing: "down",

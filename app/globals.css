@@ -153,22 +153,107 @@ button.primary {
   line-height: 1.1;
 }
 
-.lists {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  column-gap: 24px;
-  padding: 0;
-  list-style: none;
-  margin-block: 10px 14px;
+.result h3 {
+  font-size: 16px;
+}
+
+.result h3 small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* 순위가 위에서 아래로 읽히도록 세로로 채우고, 넘치면 이 안에서만 넘겨 봅니다. */
+.ranking {
   max-height: 34dvh;
+  margin-block: 6px 14px;
   overflow-y: auto;
 }
 
-.lists li {
+.ranking ol {
+  columns: 4 220px;
+  column-gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranking li {
   display: flex;
-  justify-content: space-between;
-  padding: 3px 0;
-  font-variant-numeric: tabular-nums;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  break-inside: avoid;
+}
+
+/* 제목이 먼저 보이고 1초 뒤 1위부터 한 줄씩 나타납니다. --i는 위에서부터의 순서입니다. */
+@media (prefers-reduced-motion: no-preference) {
+  .ranking li {
+    animation: rank-in 0.2s ease-out backwards;
+    animation-delay: calc(1s + var(--i) * 0.067s);
+  }
+  .ranking li.mine {
+    animation-name: rank-in-mine;
+    animation-duration: 0.36s;
+  }
+}
+
+@keyframes rank-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* 담은 음식은 살짝 커졌다가 제자리로 돌아옵니다. */
+@keyframes rank-in-mine {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.ranking .rank {
+  flex: 0 0 36px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ranking a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.ranking b {
+  white-space: nowrap;
+}
+
+.ranking .mine {
+  background: #ffd23f;
+  font-weight: 700;
+}
+
+.ranking .mine .rank {
+  color: inherit;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .result.over h2 {
@@ -188,11 +273,6 @@ button.primary {
 
 .result .fine {
   margin-bottom: 12px;
-}
-
-.lists a {
-  color: inherit;
-  text-underline-offset: 3px;
 }
 
 .again {

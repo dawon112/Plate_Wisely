@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLayout, isBlocked, type Point } from "./buffet.ts";
-import { GUESTS } from "./config.ts";
+import { GUESTS, VISIT } from "./config.ts";
 import { Crowd, createPathfinder } from "./guests.ts";
 import { seeded } from "./random.ts";
 import { sampleFoods } from "./sample.ts";
@@ -18,7 +18,7 @@ const run = (crowd: Crowd, player: Point, seconds: number, each?: () => void) =>
 };
 const AWAY = { x: -1000, y: -1000 };
 
-test("손님은 시간이 지날수록 늘고, 정한 수를 넘지 않는다", () => {
+test("손님은 이용 시간이 끝날 때까지 계속 늘고, 그 뒤에는 오지 않는다", () => {
   const { crowd, layout } = open(1);
   run(crowd, layout.start, GUESTS.firstAt - 1);
   assert.equal(crowd.guests.length, 0);
@@ -27,7 +27,19 @@ test("손님은 시간이 지날수록 늘고, 정한 수를 넘지 않는다", 
   run(crowd, AWAY, GUESTS.every);
   assert.equal(crowd.guests.length, 2);
   run(crowd, AWAY, 300);
-  assert.equal(crowd.guests.length, GUESTS.max);
+  const limit = VISIT.limitMinutes / VISIT.minutesPerSecond;
+  assert.equal(crowd.guests.length, Math.floor((limit - GUESTS.firstAt) / GUESTS.every) + 1);
+  assert.ok(crowd.guests.length > GUESTS.tables);
+});
+
+test("한 자리에 두 손님이 함께 앉지 않는다", () => {
+  for (let seed = 0; seed < 25; seed++) {
+    const { crowd } = open(seed);
+    run(crowd, AWAY, 120, () => {
+      const seats = crowd.guests.filter((g) => g.seated).map((g) => g.seat);
+      assert.equal(new Set(seats).size, seats.length, `배치 ${seed}`);
+    });
+  }
 });
 
 test("손님은 음식대나 식탁을 뚫고 지나가지 않고, 여러 메뉴를 돌아다닌다", () => {

@@ -40,6 +40,13 @@ const GUEST_LOOKS = [
   { shirt: "#4f8f4a", hair: "#bd6f30" },
   { shirt: "#c2577f", hair: "#9a5a3c" },
   { shirt: "#8391a5", hair: "#d8b25a" },
+  { shirt: "#2f9c95", hair: "#5b3a29" },
+  { shirt: "#d9774a", hair: "#4a4a52" },
+  { shirt: "#e3dccb", hair: "#a8462f" },
+  { shirt: "#5a5fa8", hair: "#c98f4e" },
+  { shirt: "#a3b84f", hair: "#7a5c80" },
+  { shirt: "#e09bb5", hair: "#5b3a29" },
+  { shirt: "#7a4a35", hair: "#e6ddd0" },
 ];
 const FONT = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif';
 /** 휴대폰에서 너무 작아지지 않도록 하는 최소 확대 비율. 넘치면 카메라가 따라갑니다. */
@@ -470,7 +477,7 @@ export class BuffetScene {
   }
 
   private drawGuest(guest: Guest, time: number) {
-    const { shirt, hair } = GUEST_LOOKS[guest.seat % GUEST_LOOKS.length];
+    const { shirt, hair } = GUEST_LOOKS[guest.order % GUEST_LOOKS.length];
     this.ctx.globalAlpha = Math.min(1, guest.age / 0.4);
     this.drawPerson(guest, shirt, hair, time, false);
     this.ctx.globalAlpha = 1;
@@ -491,24 +498,27 @@ export class BuffetScene {
     }
     if (plate && facing === "up") this.drawPlate(plateX, plateY);
     this.box(x - 18, y - 36 + bob, 36, 32, 11, shirt);
-    // 머리
-    this.oval(x, y - 50 + bob, 21, 20, SKIN);
-    const { ctx } = this;
-    ctx.fillStyle = hair;
-    ctx.beginPath();
-    if (facing === "up") ctx.ellipse(x, y - 52 + bob, 22, 20, 0, 0, Math.PI * 2);
-    else ctx.ellipse(x - side * 3, y - 56 + bob, 22, 16, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    if (facing !== "up") {
-      const eye = side * 8;
-      if (side <= 0) this.oval(x - 7 + eye, y - 47 + bob, 2.6, 3.4, INK);
-      if (side >= 0) this.oval(x + 7 + eye, y - 47 + bob, 2.6, 3.4, INK);
-    }
+    this.drawHead(x, y - 51 + bob, facing, side, hair);
     if (plate && facing !== "up") {
       this.drawPlate(plateX, plateY);
       this.oval(plateX - 21, plateY + 3, 5, 5, SKIN);
       this.oval(plateX + 21, plateY + 3, 5, 5, SKIN);
     }
+  }
+
+  /** 머리카락 색으로 머리를 통째로 칠하고, 그 안쪽에만 얼굴을 그려 윤곽이 늘 맞습니다. */
+  private drawHead(x: number, y: number, facing: Facing, side: number, hair: string) {
+    const { ctx } = this;
+    this.oval(x, y, 22, 21, hair);
+    if (facing === "up") return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, y, 22, 21, 0, 0, Math.PI * 2);
+    ctx.clip();
+    this.oval(x + side * 9, y + 11, 21, 18, SKIN);
+    ctx.restore();
+    if (side <= 0) this.oval(x - 7 + side * 6, y + 4, 2.6, 3.4, INK);
+    if (side >= 0) this.oval(x + 7 + side * 6, y + 4, 2.6, 3.4, INK);
   }
 
   /** 앞으로 넘어지면서 접시와 음식이 흩어집니다. */
