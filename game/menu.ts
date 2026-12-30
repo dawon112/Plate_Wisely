@@ -13,7 +13,7 @@ export interface Matrix {
   }[];
 }
 
-export const MENU_SIZE = 10;
+export const MENU_SIZE = 30;
 /** 이보다 적으면 고르는 재미가 없어 뷔페를 열지 않습니다. */
 export const MIN_MENU = 5;
 
@@ -34,50 +34,32 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
-/**
- * 순위 상위만 차리면 사장마다 점수가 거의 같아집니다. 그래서 사장마다
- * "다른 AI보다 유독 자주 말한 브랜드"를 하나씩 먼저 고르고, 나머지를 순위대로 채웁니다.
- */
+/** 순위가 높은 브랜드부터 MENU_SIZE개를 차립니다. */
 export function buildBuffet(matrix: Matrix): Buffet | null {
   const count = (row: Matrix["rows"][number], id: string) =>
     row.cells.find((c) => c.model_id === id)?.mentions ?? 0;
 
-  const bosses: Boss[] = matrix.surfaces
-    .filter((s) => s.role === "scored" && matrix.rows.some((row) => count(row, s.model_id) > 0))
+  const scored = matrix.surfaces.filter((s) => s.role === "scored");
+  const rows = matrix.rows
+    .filter((row) => scored.some((s) => count(row, s.model_id) > 0))
+    .slice(0, MENU_SIZE);
+  if (rows.length < MIN_MENU) return null;
+  const bosses: Boss[] = scored
+    .filter((s) => rows.some((row) => count(row, s.model_id) > 0))
     .map((s) => ({
       id: s.model_id,
       name: bossName(s.model_id, s.name),
-      trials: matrix.rows[0].cells.find((c) => c.model_id === s.model_id)?.trials ?? 0,
+      trials: rows[0].cells.find((c) => c.model_id === s.model_id)?.trials ?? 0,
     }));
-  const rows = matrix.rows
-    .map((row) => ({ ...row, mentions: bosses.map((boss) => count(row, boss.id)) }))
-    .filter((row) => row.mentions.some((n) => n > 0));
-  if (bosses.length === 0 || rows.length < MIN_MENU) return null;
-
-  const chosen = new Set<(typeof rows)[number]>();
-  bosses.forEach((_, b) => {
-    const favor = (row: (typeof rows)[number]) => {
-      const others = row.mentions.reduce((sum, n) => sum + n, 0) - row.mentions[b];
-      return row.mentions[b] - others / Math.max(1, bosses.length - 1);
-    };
-    const favorite = rows
-      .filter((row) => !chosen.has(row) && row.mentions[b] > 0)
-      .sort((x, y) => favor(y) - favor(x))[0];
-    if (favorite && chosen.size < MENU_SIZE) chosen.add(favorite);
-  });
-  for (const row of rows) {
-    if (chosen.size >= MENU_SIZE) break;
-    chosen.add(row);
-  }
 
   // 놓인 자리로 순위를 짐작하지 못하게 섞습니다.
-  const foods: Food[] = [...chosen]
+  const foods: Food[] = [...rows]
     .sort((x, y) => hash(x.id) - hash(y.id))
     .map((row) => ({
       id: row.id,
       slug: row.slug,
       name: row.name,
-      mentions: row.mentions,
+      mentions: bosses.map((boss) => count(row, boss.id)),
     }));
   return {
     key: matrix.category.key,
@@ -88,8 +70,11 @@ export function buildBuffet(matrix: Matrix): Buffet | null {
   };
 }
 
-/** 오늘의 사장. 한국 날짜가 바뀌면 다음 사장으로 넘어가고, 하루 동안은 모두에게 같습니다. */
-export function bossOfTheDay(now: Date, bossCount: number): number {
-  const koreanDay = Math.floor((now.getTime() + 9 * 3600_000) / 86_400_000);
-  return koreanDay % bossCount;
+/** 바로 전 사장의 번호를 적어 두는 쿠키 이름 */
+export const LAST_BOSS = "last-boss";
+
+/** 무작위 사장. 새로고침했는데 같은 사장이 또 나오지 않도록 바로 전 사장은 뺍니다. */
+export function pickBoss(bossCount: number, last: number, random: () => number = Math.random): number {
+  const others = Array.from({ length: bossCount }, (_, i) => i).filter((i) => i !== last);
+  return others[Math.floor(random() * others.length)] ?? 0;
 }

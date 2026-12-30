@@ -25,6 +25,8 @@ export const TONGS = {
   clearance: 0.9,
   /** 접시 중심에서 집게가 움직일 수 있는 거리 */
   reach: 1.6,
+  /** 음식을 흘려 게임 오버가 된 뒤 집게를 떨어뜨리기까지의 시간(초) */
+  letGoAfter: 0.8,
 };
 
 export const SETTLE = {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dealDishes } from "./foods.ts";
-import { MENU_SIZE, bossOfTheDay, buildBuffet, type Matrix } from "./menu.ts";
+import { FOOD_SHAPES, dealDishes } from "./foods.ts";
+import { MENU_SIZE, buildBuffet, pickBoss, type Matrix } from "./menu.ts";
 import { seeded } from "./random.ts";
 import { sampleFoods } from "./sample.ts";
 
@@ -22,16 +22,18 @@ function matrix(counts: number[][]): Matrix {
   };
 }
 
-test("순위가 낮아도 한 사장이 유독 자주 말한 브랜드는 메뉴에 오른다", () => {
-  const counts = Array.from({ length: 30 }, () => [4, 4, 4]);
-  counts[20] = [9, 0, 0];
-  counts[25] = [0, 0, 8];
-  const buffet = buildBuffet(matrix(counts))!;
-  const ids = buffet.foods.map((f) => f.id);
-  assert.equal(ids.length, MENU_SIZE);
-  assert.equal(new Set(ids).size, MENU_SIZE);
-  assert.ok(ids.includes("b20") && ids.includes("b25") && ids.includes("b0"));
-  assert.deepEqual(buffet.foods.find((f) => f.id === "b20")!.mentions, [9, 0, 0]);
+test("순위가 높은 브랜드부터 메뉴에 오른다", () => {
+  const counts = Array.from({ length: 50 }, () => [4, 4, 4]);
+  counts[3] = [0, 0, 0];
+  counts[40] = [9, 9, 9];
+  const ids = buildBuffet(matrix(counts))!.foods.map((f) => f.id);
+  // 아무도 말하지 않은 브랜드(b3)는 건너뛰고 다음 순위가 올라옵니다.
+  const expected = Array.from({ length: MENU_SIZE + 1 }, (_, i) => `b${i}`).filter((id) => id !== "b3");
+  assert.deepEqual([...ids].sort(), expected.sort());
+});
+
+test("메뉴 수는 준비한 음식 모양보다 많지 않다", () => {
+  assert.ok(MENU_SIZE <= FOOD_SHAPES.length);
 });
 
 test("한 번도 언급하지 않은 AI는 사장이 되지 않는다", () => {
@@ -45,10 +47,15 @@ test("브랜드가 모자라거나 비어 있으면 뷔페를 열지 않는다",
   assert.equal(buildBuffet(matrix([[1, 1, 1], [1, 1, 1]])), null);
 });
 
-test("사장은 한국 시간 자정에 바뀐다", () => {
-  const before = bossOfTheDay(new Date("2026-12-30T14:59:59Z"), 6);
-  const after = bossOfTheDay(new Date("2026-12-30T15:00:00Z"), 6);
-  assert.equal(after, (before + 1) % 6);
+test("사장은 무작위로 나오고, 바로 전 사장은 다시 나오지 않는다", () => {
+  const random = seeded(1);
+  const seen = new Set<number>();
+  for (let i = 0; i < 300; i++) seen.add(pickBoss(6, 3, random));
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 4, 5]);
+  // 전 사장이 없거나, 사장이 한 명뿐인 분야
+  for (let i = 0; i < 300; i++) seen.add(pickBoss(6, NaN, random));
+  assert.equal(seen.size, 6);
+  assert.equal(pickBoss(1, 0, random), 0);
 });
 
 test("판마다 다른 음식이 나오고, 한 판에 같은 음식은 겹치지 않는다", () => {

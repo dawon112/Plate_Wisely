@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Game from "@/components/Game";
 import Lobby from "@/components/Lobby";
 import type { Buffet } from "@/game/foods";
-import { bossOfTheDay } from "@/game/menu";
+import { LAST_BOSS, pickBoss } from "@/game/menu";
 import { GenRankError, getBuffet, type GenRankProblem } from "@/lib/genrank";
 
 type Result = { buffet: Buffet | null | undefined } | { problem: GenRankProblem };
@@ -46,7 +47,6 @@ export default async function Page(props: PageProps<"/buffet/[key]">) {
       </Lobby>
     );
   }
-  return (
-    <Game key={buffet.key} buffet={buffet} todaysBoss={bossOfTheDay(new Date(), buffet.bosses.length)} />
-  );
+  const last = parseInt((await cookies()).get(LAST_BOSS)?.value ?? "", 10);
+  return <Game key={buffet.key} buffet={buffet} bossIndex={pickBoss(buffet.bosses.length, last)} />;
 }

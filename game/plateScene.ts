@@ -87,6 +87,12 @@ export class PlateScene {
   private arms: THREE.Group[] = [];
   private marker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private target = new THREE.Vector2(0, 0);
+  /** 음식을 흘린 순간 집게가 멈춘 자리. 그 뒤로는 마우스를 따라가지 않습니다. */
+  private stoppedAt: THREE.Vector3 | null = null;
+  /** 집게를 놓기까지 남은 시간(초). 게임 오버가 아니면 null */
+  private letGoIn: number | null = null;
+  /** 놓쳐서 떨어지는 집게 */
+  private tongsBody: RAPIER.RigidBody | null = null;
   private stackTop = PLATE.topY;
   private cameraLift = 0;
 
@@ -161,6 +167,11 @@ export class PlateScene {
     this.emit();
   }
 
+  /** 게임 오버: 잠시 뒤 집게를 놓칩니다. */
+  letGoOfTongs() {
+    this.letGoIn ??= TONGS.letGoAfter;
+  }
+
   private drop() {
     if (this.phase !== "holding" || !this.heldId || !this.heldModel) return;
     const { x, y, z } = this.tongs.position;
@@ -200,6 +211,7 @@ export class PlateScene {
       disposeObject(food.model);
     }
     this.foods = [];
+    this.resetTongs();
     this.stackTop = PLATE.topY;
     this.target.set(0, 0);
     this.phase = "idle";
@@ -327,8 +339,11 @@ export class PlateScene {
       const position = food.body.translation();
       const y = position.y;
       if (!food.spilled && isBelowPlate(y, PLATE.topY)) {
-        food.spilled = true;
-        newlySpilled = true;
+        // 떨어진 집게가 밀어낸 음식은 게임 오버 뒤의 일이라 점수를 바꾸지 않습니다.
+        if (!this.tongsBody) {
+          food.spilled = true;
+          newlySpilled = true;
+        }
         for (const collider of food.colliders) collider.setCollisionGroups(SPILLED_GROUPS);
         food.body.setLinearDamping(1);
       }
@@ -337,6 +352,11 @@ export class PlateScene {
         food.anchor.copy(position);
         still = false;
       }
+    }
+
+    if (newlySpilled && !this.stoppedAt) {
+      const { x, z } = this.tongs.position;
+      this.stoppedAt = new THREE.Vector3(x, this.stackTop + TONGS.clearance + 0.7, z);
     }
 
     let changed = newlySpilled;
@@ -358,13 +378,67 @@ export class PlateScene {
     if (changed) this.emit();
   }
 
+  /** 집게를 물리 물체로 바꿔 접시와 음식 위로 떨어뜨립니다. */
+  private releaseTongs() {
+    const { x, y, z } = this.tongs.position;
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(x, y, z)
+        // 앞으로 넘어지면 결과 창에 가려지므로 뒤쪽으로 기울입니다.
+        .setAngvel({ x: -0.9, y: 0.6, z: x < 0 ? 0.9 : -0.9 })
+        .setAngularDamping(0.6)
+        .setCcdEnabled(true),
+    );
+    this.tongs.updateMatrixWorld(true);
+    const toTongs = this.tongs.matrixWorld.clone().invert();
+    const box = new THREE.Box3();
+    this.tongs.traverse((part) => {
+      if (!(part instanceof THREE.Mesh)) return;
+      const half = box.setFromBufferAttribute(part.geometry.attributes.position).getSize(new THREE.Vector3()).multiplyScalar(0.5);
+      const at = new THREE.Vector3();
+      const turn = new THREE.Quaternion();
+      toTongs.clone().multiply(part.matrixWorld).decompose(at, turn, new THREE.Vector3());
+      this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+          .setTranslation(at.x, at.y, at.z)
+          .setRotation(turn)
+          .setMass(0.08)
+          .setFriction(0.5)
+          .setRestitution(0.15)
+          .setCollisionGroups(WORLD_GROUPS),
+        body,
+      );
+    });
+    this.tongsBody = body;
+  }
+
+  private resetTongs() {
+    if (this.tongsBody) this.world.removeRigidBody(this.tongsBody);
+    this.tongsBody = null;
+    this.stoppedAt = null;
+    this.letGoIn = null;
+    this.tongs.position.set(0, PLATE.topY + TONGS.clearance + 0.7, 0);
+    this.tongs.quaternion.identity();
+  }
+
   private updateTongs(dt: number) {
+    if (this.letGoIn !== null && !this.tongsBody) {
+      this.letGoIn -= dt;
+      if (this.letGoIn <= 0) this.releaseTongs();
+    }
+    if (this.tongsBody) {
+      this.tongs.position.copy(this.tongsBody.translation());
+      this.tongs.quaternion.copy(this.tongsBody.rotation());
+      return;
+    }
     const holding = this.phase === "holding";
     const ease = 1 - Math.exp(-14 * dt);
     const position = this.tongs.position;
-    position.x += (this.target.x - position.x) * ease;
-    position.z += (this.target.y - position.z) * ease;
-    const height = this.stackTop + TONGS.clearance + (holding ? 0 : 0.7);
+    const goalX = this.stoppedAt?.x ?? this.target.x;
+    const goalZ = this.stoppedAt?.z ?? this.target.y;
+    position.x += (goalX - position.x) * ease;
+    position.z += (goalZ - position.z) * ease;
+    const height = this.stoppedAt?.y ?? this.stackTop + TONGS.clearance + (holding ? 0 : 0.7);
     position.y += (height - position.y) * (1 - Math.exp(-7 * dt));
 
     const angle = holding ? this.gripAngle : 0.22;
@@ -409,7 +483,7 @@ export class PlateScene {
   // ---------- 장면 만들기 ----------
 
   private buildLights() {
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9bb8b0, 1.5));
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb8a894, 1.5));
     const sun = new THREE.DirectionalLight(0xfff6e8, 2.0);
     sun.position.set(2.5, 9, 3.5);
     sun.castShadow = true;
@@ -424,7 +498,7 @@ export class PlateScene {
     // 식탁색은 화면 배경(CSS)이 맡고, 여기서는 그림자만 그립니다.
     const table = new THREE.Mesh(
       new THREE.PlaneGeometry(40, 40),
-      new THREE.ShadowMaterial({ opacity: 0.22 }),
+      new THREE.ShadowMaterial({ opacity: 0.5 }),
     );
     table.rotation.x = -Math.PI / 2;
     table.receiveShadow = true;
@@ -511,7 +585,7 @@ export class PlateScene {
 
   private renderThumbnails(): Record<FoodShape, string> {
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xc8d4d0, 2.4));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d0c6, 2.4));
     const light = new THREE.DirectionalLight(0xffffff, 2.2);
     light.position.set(2, 4, 3);
     scene.add(light);

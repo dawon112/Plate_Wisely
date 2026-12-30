@@ -37,15 +37,19 @@ export const PLAYER = { radius: 20, speed: 330 };
 /** 이 거리 안에 있으면 스페이스바를 누를 수 있습니다. */
 export const REACH = 115;
 
-/** 방을 가로 3칸, 세로 3칸으로 나눠 칸마다 음식대나 내 자리를 놓습니다. */
-const CELL = { w: 680, h: 430, x: 30, y: 110 };
+/** 방을 가로 3칸, 세로 5칸으로 나눠 칸마다 음식대나 내 자리를 놓습니다. */
+const COLS = 3;
+const ROWS = 5;
+const CELL = { w: 680, h: 262, x: 30, y: 100 };
 /** 내 자리가 올 수 있는 칸: 가운데, 위, 아래, 왼쪽, 오른쪽 */
-const SEAT_CELLS = [4, 1, 7, 3, 5];
+const SEAT_CELLS = [7, 1, 13, 6, 8];
 const SLOT = 185;
 const COUNTER_H = 110;
 const PER_COUNTER = 3;
 /** 손님 식탁 사이의 간격 */
 const TABLE_SLOT = 205;
+/** 손님 식탁을 놓도록 비워 두는 칸 */
+const GUEST_CELLS = 2;
 
 /** 의자 바로 앞에 놓인 식탁 */
 const tableAt = (seat: Point): Rect => ({ x: seat.x - 70, y: seat.y + 23, w: 140, h: 70 });
@@ -53,19 +57,19 @@ const tableAt = (seat: Point): Rect => ({ x: seat.x - 70, y: seat.y + 23, w: 140
 /** 판마다 새로 뽑는 배치 */
 export function createLayout(foods: Food[], random: () => number = Math.random): Layout {
   const center = (cell: number): Point => ({
-    x: CELL.x + CELL.w * ((cell % 3) + 0.5),
-    y: CELL.y + CELL.h * (Math.floor(cell / 3) + 0.5),
+    x: CELL.x + CELL.w * ((cell % COLS) + 0.5),
+    y: CELL.y + CELL.h * (Math.floor(cell / COLS) + 0.5),
   });
   const jitter = (range: number) => (random() * 2 - 1) * range;
 
   const seatCell = SEAT_CELLS[Math.floor(random() * SEAT_CELLS.length)];
   const middle = center(seatCell);
-  const seat = { x: middle.x + jitter(120), y: middle.y + jitter(50) };
+  const seat = { x: middle.x + jitter(120), y: middle.y + jitter(12) };
 
   // 음식대 수를 정하고, 음식을 한 접시씩 빈자리가 있는 음식대에 나눠 놓습니다.
-  const cells = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8].filter((c) => c !== seatCell), random);
+  const cells = shuffle(Array.from({ length: COLS * ROWS }, (_, i) => i).filter((c) => c !== seatCell), random);
   const fewest = Math.ceil(foods.length / PER_COUNTER);
-  const used = cells.slice(0, Math.min(foods.length, cells.length, fewest + Math.floor(random() * 3)));
+  const used = cells.slice(0, Math.min(foods.length, cells.length - GUEST_CELLS, fewest + Math.floor(random() * 3)));
   const groups: Food[][] = used.map(() => []);
   shuffle(foods, random).forEach((food, i) => {
     const open = groups.filter((group) => group.length < PER_COUNTER);
@@ -81,7 +85,7 @@ export function createLayout(foods: Food[], random: () => number = Math.random):
     const w = group.length * SLOT;
     const counter = {
       x: x - w / 2 + jitter((CELL.w - w) / 2 - 35),
-      y: y - COUNTER_H / 2 + jitter(90),
+      y: y - COUNTER_H / 2 + jitter(20),
       w,
       h: COUNTER_H,
     };
@@ -98,7 +102,7 @@ export function createLayout(foods: Food[], random: () => number = Math.random):
     const { x, y } = center(cell);
     const middle = x + jitter((CELL.w - count * TABLE_SLOT) / 2 - 10);
     return Array.from({ length: count }, (_, slot) => {
-      const at = { x: middle + (slot - (count - 1) / 2) * TABLE_SLOT, y: y + jitter(70) };
+      const at = { x: middle + (slot - (count - 1) / 2) * TABLE_SLOT, y: y - 25 + jitter(15) };
       return { at, table: tableAt(at) };
     });
   });

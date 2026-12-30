@@ -29,16 +29,17 @@ const KEYS: Record<string, Point> = {
   ArrowRight: { x: 1, y: 0 },
 };
 
-const INK = "#17322f";
+const INK = "#241c17";
+const GOLD = "#c79a55";
 const ACCENT = "#d23d22";
 const SKIN = "#f6cfa8";
 /** 손님마다 다른 옷과 머리 색 */
 const GUEST_LOOKS = [
-  { shirt: "#3f6fb0", hair: "#2a2230" },
-  { shirt: "#8a5aa8", hair: "#8c8f94" },
-  { shirt: "#4f8f4a", hair: "#a5622a" },
-  { shirt: "#c2577f", hair: "#3b2a20" },
-  { shirt: "#5b6470", hair: "#d8b25a" },
+  { shirt: "#4a7fc4", hair: "#e6ddd0" },
+  { shirt: "#8a5aa8", hair: "#a3a6ab" },
+  { shirt: "#4f8f4a", hair: "#bd6f30" },
+  { shirt: "#c2577f", hair: "#9a5a3c" },
+  { shirt: "#8391a5", hair: "#d8b25a" },
 ];
 const FONT = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif';
 /** 휴대폰에서 너무 작아지지 않도록 하는 최소 확대 비율. 넘치면 카메라가 따라갑니다. */
@@ -323,10 +324,10 @@ export class BuffetScene {
     stations.forEach((station) => this.drawStation(station));
     const { guests } = this.crowd;
     this.layout.guestSeats.forEach((guestSeat, i) => {
-      this.drawChair(guestSeat.at.x, guestSeat.at.y - 8, "#8aa8a3");
+      this.drawChair(guestSeat.at.x, guestSeat.at.y - 8, "#86684a");
       const sitting = guests.find((g) => g.seat === i && g.seated);
       if (sitting) this.drawGuest(sitting, time);
-      this.drawTable(guestSeat.table, "#ffffff");
+      this.drawTable(guestSeat.table, "#f3eee6");
     });
     this.drawChair(seat.x, seat.y - 8, ACCENT);
     // 아래쪽에 있는 사람이 앞에 보이게 합니다.
@@ -399,43 +400,44 @@ export class BuffetScene {
 
   private drawRoom() {
     const { ctx } = this;
-    ctx.fillStyle = "#e3ece8";
+    ctx.fillStyle = "#3b3633";
     ctx.fillRect(0, 0, ROOM.w, ROOM.h);
-    ctx.fillStyle = "#d5e2dd";
+    ctx.fillStyle = "#322e2b";
     const tile = 80;
     for (let y = 0; y * tile < ROOM.h; y++) {
       for (let x = y % 2; x * tile < ROOM.w; x += 2) {
         ctx.fillRect(x * tile, y * tile, tile, tile);
       }
     }
-    ctx.fillStyle = "#256f67";
+    ctx.fillStyle = "#171412";
     ctx.fillRect(0, 0, ROOM.w, ROOM.wall);
-    ctx.fillStyle = "#1c5650";
-    ctx.fillRect(0, ROOM.wall - 10, ROOM.w, 10);
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(0, ROOM.wall - 5, ROOM.w, 5);
     for (let x = 150; x < ROOM.w; x += 225) {
-      this.box(x - 45, 12, 90, 36, 6, "#8fc7bd");
-      ctx.fillStyle = "#256f67";
+      this.box(x - 45, 12, 90, 36, 6, "#e9bd72");
+      ctx.fillStyle = "#171412";
       ctx.fillRect(x - 2, 12, 4, 36);
     }
   }
 
   private drawCounter({ x, y, w, h }: Rect) {
-    this.box(x + 6, y + 10, w, h, 12, "rgba(23, 50, 47, 0.18)");
-    this.box(x, y, w, h, 12, ACCENT);
-    this.box(x, y, w, h - 38, 12, "#f7f9f9");
+    this.box(x + 6, y + 10, w, h, 12, "rgba(0, 0, 0, 0.35)");
+    this.box(x, y, w, h, 12, "#6d4326");
+    this.box(x, y, w, h - 34, 12, GOLD);
+    this.box(x, y, w, h - 38, 12, "#f5efe4");
     // 진열대 앞면의 세로 주름
-    this.ctx.fillStyle = "rgba(0, 0, 0, 0.08)";
-    for (let i = x + 20; i < x + w - 10; i += 40) this.ctx.fillRect(i, y + h - 38, 20, 34);
+    this.ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+    for (let i = x + 20; i < x + w - 10; i += 40) this.ctx.fillRect(i, y + h - 34, 20, 30);
   }
 
   private drawStation({ food: { id, name }, at }: Station) {
     const taken = this.taken.includes(id);
     const near = this.near?.kind === "food" && this.near.id === id;
-    this.oval(at.x, at.y + 14, 50, 21, near ? "#ffd23f" : "#c3d0d0");
-    this.oval(at.x, at.y + 11, 43, 16, "#e8eeee");
+    this.oval(at.x, at.y + 14, 50, 21, near ? "#ffd23f" : "#cdc3b3");
+    this.oval(at.x, at.y + 11, 43, 16, "#ebe4d8");
     const image = this.images.get(this.dishes[id]);
     if (!taken && image?.complete) this.ctx.drawImage(image, at.x - 40, at.y - 46, 80, 80);
-    this.label(taken ? "담았어요" : name, at.x, at.y + 57, taken ? "#ffc9bd" : "#ffffff");
+    this.label(taken ? "담았어요" : name, at.x, at.y + 57, taken ? "#d8b592" : "#ffffff");
   }
 
   private drawChair(x: number, y: number, color: string) {
@@ -444,7 +446,7 @@ export class BuffetScene {
   }
 
   private drawTable({ x, y, w, h }: Rect, color: string) {
-    this.box(x + 5, y + 8, w, h, 14, "rgba(23, 50, 47, 0.18)");
+    this.box(x + 5, y + 8, w, h, 14, "rgba(0, 0, 0, 0.35)");
     this.box(x, y, w, h, 14, "#b98a55");
     this.box(x, y, w, h - 12, 14, color);
   }
@@ -464,7 +466,7 @@ export class BuffetScene {
   private drawPlayer(time: number) {
     if (this.fallen !== null) return this.drawFall(this.fallen);
     const { player: at, facing, moving, walkTime, seated } = this;
-    this.drawPerson({ at, facing, moving, walkTime, seated }, "#f2b632", "#4a2f25", time, !seated);
+    this.drawPerson({ at, facing, moving, walkTime, seated }, "#f2b632", "#8f5631", time, !seated);
   }
 
   private drawGuest(guest: Guest, time: number) {
@@ -482,10 +484,10 @@ export class BuffetScene {
     const plateX = x + side * 26;
     const plateY = y - 22 + bob + (facing === "up" ? -8 : 4);
 
-    this.oval(x, y + 2, 22, 8, "rgba(23, 50, 47, 0.22)");
+    this.oval(x, y + 2, 22, 8, "rgba(0, 0, 0, 0.35)");
     if (!seated) {
-      this.box(x - 13, y - 10 + Math.max(0, step) * -5, 10, 12, 4, INK);
-      this.box(x + 3, y - 10 + Math.min(0, step) * 5, 10, 12, 4, INK);
+      this.box(x - 13, y - 10 + Math.max(0, step) * -5, 10, 12, 4, "#bfa88a");
+      this.box(x + 3, y - 10 + Math.min(0, step) * 5, 10, 12, 4, "#bfa88a");
     }
     if (plate && facing === "up") this.drawPlate(plateX, plateY);
     this.box(x - 18, y - 36 + bob, 36, 32, 11, shirt);
@@ -519,7 +521,7 @@ export class BuffetScene {
     ctx.rotate(side * tip * (Math.PI / 2));
     ctx.translate(-x, -y);
     const pose: Person = { at: { x, y }, facing: "down", moving: false, walkTime: 0, seated: false };
-    this.drawPerson(pose, "#f2b632", "#4a2f25", 0, false);
+    this.drawPerson(pose, "#f2b632", "#8f5631", 0, false);
     ctx.restore();
 
     // 떠올랐다가 바닥에 떨어지는 움직임
@@ -554,12 +556,12 @@ export class BuffetScene {
     const w = ctx.measureText(label).width + keyWidth + 32;
     const x = Math.min(ROOM.w - w / 2 - 8, Math.max(w / 2 + 8, spot.at.x));
     const y = (spot.kind === "seat" ? this.player.y - 118 : spot.at.y - 66) + Math.sin(time * 4) * 2;
-    this.box(x - w / 2, y - 22, w, 44, 12, INK);
+    this.box(x - w / 2, y - 22, w, 44, 12, "#fff6e4");
     if (!needsFood) {
-      this.box(x - w / 2 + 12, y - 14, capWidth, 28, 6, "#ffffff");
-      this.text(this.actionKey, x - w / 2 + 12 + capWidth / 2, y + 1, 16, INK);
+      this.box(x - w / 2 + 12, y - 14, capWidth, 28, 6, INK);
+      this.text(this.actionKey, x - w / 2 + 12 + capWidth / 2, y + 1, 16, "#ffffff");
     }
-    this.text(label, x + keyWidth / 2, y + 1, 22, "#ffffff");
+    this.text(label, x + keyWidth / 2, y + 1, 22, INK);
   }
 
   /** 내 자리가 화면 밖에 있으면 가장자리에서 방향을 알려 줍니다. (x, y)는 화면에서의 위치입니다. */
@@ -591,7 +593,7 @@ export class BuffetScene {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const shrink = Math.min(1, STICK / Math.max(1, Math.hypot(dx, dy)));
-    this.oval(from.x, from.y, STICK, STICK, "rgba(23, 50, 47, 0.25)");
+    this.oval(from.x, from.y, STICK, STICK, "rgba(255, 255, 255, 0.2)");
     this.oval(from.x + dx * shrink, from.y + dy * shrink, 22, 22, "rgba(255, 255, 255, 0.85)");
   }
 }

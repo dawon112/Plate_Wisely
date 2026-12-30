@@ -7,6 +7,7 @@ import { BuffetScene } from "@/game/buffetScene";
 import { VISIT } from "@/game/config";
 import { dealDishes, type Buffet } from "@/game/foods";
 import { brandUrl } from "@/game/genrankLinks";
+import { LAST_BOSS } from "@/game/menu";
 import type { PlateScene, PlateState } from "@/game/plateScene";
 import { scorePlate } from "@/game/score";
 import Chef from "./Chef";
@@ -20,7 +21,7 @@ const clockText = (minutes: number) => `${Math.floor(minutes / 60)}:${String(min
 
 const EMPTY: PlateState = { phase: "idle", heldId: null, dropped: [] };
 
-export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; todaysBoss: number }) {
+export default function Game({ buffet: menu, bossIndex }: { buffet: Buffet; bossIndex: number }) {
   const { bosses, foods } = menu;
   const nameOf = (id: string) => foods.find((f) => f.id === id)?.name ?? "";
   const buffetCanvas = useRef<HTMLCanvasElement>(null);
@@ -31,7 +32,6 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [screen, setScreen] = useState<Screen>("intro");
-  const [bossIndex, setBossIndex] = useState(todaysBoss);
   const [minutes, setMinutes] = useState(0);
   const [plate, setPlate] = useState<PlateState>(EMPTY);
 
@@ -47,6 +47,11 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
   const missed = foods
     .filter((f) => !dropped.some((d) => d.id === f.id))
     .sort((a, b) => b.mentions[bossIndex] - a.mentions[bossIndex])[0];
+
+  // 새로고침하면 서버가 이 값을 보고 다른 사장을 고릅니다.
+  useEffect(() => {
+    document.cookie = `${LAST_BOSS}=${bossIndex}; path=/; SameSite=Lax`;
+  }, [bossIndex]);
 
   // 두 화면을 한 번만 만들어 두고, 보이는 쪽만 움직입니다.
   useEffect(() => {
@@ -103,6 +108,7 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
     if (!ready) return;
     buffet.current?.setActive(!in3d, screen === "walk", screen === "walk" || screen === "plate");
     plateScene.current?.setActive(in3d, screen === "plate");
+    if (in3d && screen === "over") plateScene.current?.letGoOfTongs();
   }, [ready, screen, in3d]);
 
   // 스페이스바를 누르고 있는 동안 새로 뜬 버튼("다시 하기" 등)이 저절로 눌리지 않게 합니다.
@@ -151,29 +157,28 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
     setScreen("walk");
   };
 
-  /** 같은 뷔페를 다른 사장으로. 사장이 바뀌면 점수 높은 음식도 바뀝니다. */
-  const nextBoss = () => {
-    restart();
-    setBossIndex((bossIndex + 1) % bosses.length);
-    setScreen("intro");
-  };
+  const reloadHint = bosses.length > 1 && (
+    <>
+      <br />
+      (새로고침하여 다른 사장님을 찾을 수 있어요!)
+    </>
+  );
 
   const again = (
     <div className="again">
       <button className="primary" autoFocus onClick={restart}>
         다시 하기
       </button>
-      {screen === "seated" && bosses.length > 1 && <button onClick={nextBoss}>다른 사장 만나기</button>}
       <Link href="/">다른 뷔페 찾기</Link>
     </div>
   );
 
   return (
-    <main className={screen === "walk" || screen === "plate" || screen === "fall" ? "game playing" : "game"}>
+    <main className={screen === "seated" || screen === "over" ? "game" : `game playing ${screen}`}>
       <header className="top">
         <div>
           <h1>{menu.name} 뷔페</h1>
-          <p>{bossIndex === todaysBoss ? "오늘의 사장" : "사장"}: {boss.name}</p>
+          <p>오늘의 사장: {boss.name}</p>
         </div>
         <p className={minutes >= VISIT.limitMinutes - 20 ? "clock late" : "clock"}>
           <span>지난 시간</span> <strong>{clockText(minutes)}</strong> / {clockText(VISIT.limitMinutes)}
@@ -189,26 +194,30 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
       </div>
 
       {screen === "intro" && (
-        <section className="panel intro" aria-label="사장 소개">
-          <Chef index={bossIndex} />
+        <section className="welcome" aria-label="사장 소개">
+          <Chef bossId={boss.id} index={bossIndex} />
           <div>
             <h2>
-              {bossIndex === todaysBoss ? "오늘의 사장은" : "이번 사장은"} {boss.name}
+              오늘의 사장은 {boss.name}
             </h2>
-            <p>
-              이 AI에게 {menu.name} 추천을 {boss.trials}번 물었어요. 답변에 자주 나온 브랜드일수록 점수가
-              높습니다. 음식을 흘리거나 손님과 부딪히면 끝! 손님은
-              점점 늘고, {VISIT.limitMinutes / 60}시간(실제 {VISIT.limitMinutes / VISIT.minutesPerSecond / 60}분) 안에 앉아야 해요.
+            <p className="keys for-mouse">
+              이동: <b>WASD</b>
+              <br />
+              음식 집기, 자리에 앉기: <b>SpaceBar</b>
             </p>
-            <p className="for-mouse">
-              <b>WASD</b>로 걷고, 음식 앞에서 <b>스페이스바</b>로 집어요. 접시 위에서 마우스로 맞추고 다시{" "}
-              <b>스페이스바</b>로 떨어뜨리세요. 다 담았으면 내 자리로!
+            <p className="keys for-touch">
+              이동: <b>화면 끌기</b>
+              <br />
+              음식 집기, 자리에 앉기: <b>화면 톡 치기</b>
             </p>
-            <p className="for-touch">
-              화면을 <b>끌어서</b> 걷고, 음식 앞에서 <b>톡 쳐서</b> 집어요. 접시 위에서도 끌어서 맞추고 톡 쳐서
-              떨어뜨리세요. 다 담았으면 내 자리로!
+            <p className="fine">
+              사장님께 {menu.name} 추천을 {boss.trials}번 물었어요. 답변에 자주 나온 브랜드일수록 점수가 높습니다.
             </p>
-            <p className="fine">언급 횟수일 뿐, 품질이나 판매 순위가 아니에요.</p>
+            <p className="fine">
+              음식을 흘리거나 손님과 부딪히면 끝이니 조심하시고
+              <br />
+              제한시간 {VISIT.limitMinutes / 60}시간을 꼭 지켜주세요!
+            </p>
           </div>
           <button
             key={ready ? "ready" : "wait"}
@@ -232,6 +241,17 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
           <h2>
             총 <strong>{total}</strong>점
           </h2>
+          <p className="fine">
+            점수는 {boss.name}의 최근 4주 답변 {boss.trials}개에서 브랜드가 나온 횟수예요. 품질이나 판매
+            순위가 아닙니다.
+            {missed && missed.mentions[bossIndex] > 0 && (
+              <>
+                {" "}
+                안 담은 음식 중에는 {missed.name}({missed.mentions[bossIndex]}번)이 가장 높았어요.
+              </>
+            )}
+            {reloadHint}
+          </p>
           <ul className="lists">
             {kept.map((food) => (
               <li key={food.id}>
@@ -242,16 +262,6 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
               </li>
             ))}
           </ul>
-          <p className="fine">
-            점수는 {boss.name}의 최근 4주 답변 {boss.trials}개에서 브랜드가 나온 횟수예요. 품질이나 판매
-            순위가 아닙니다.
-            {missed && missed.mentions[bossIndex] > 0 && (
-              <>
-                {" "}
-                안 담은 음식 중에는 {missed.name}({missed.mentions[bossIndex]}번)이 가장 높았어요.
-              </>
-            )}
-          </p>
           {again}
         </section>
       )}
@@ -265,6 +275,7 @@ export default function Game({ buffet: menu, todaysBoss }: { buffet: Buffet; tod
               : timeUp
                 ? "이용 시간 2시간이 끝났어요. 자리에 앉지 못해 점수를 받지 못했어요."
                 : "손님과 부딪혀 접시를 떨어뜨렸어요. 점수를 받지 못했어요."}
+            {reloadHint}
           </p>
           {again}
         </section>
