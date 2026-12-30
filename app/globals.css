@@ -1,0 +1,381 @@
+:root {
+  --table: #2f8a80;
+  --ink: #17322f;
+  --muted: #536b68;
+  --steel: #e8eeee;
+  --steel-edge: #bccaca;
+  --accent: #d23d22;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--table);
+  color: var(--ink);
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  word-break: keep-all;
+}
+
+.game {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0 16px;
+  align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 20px 8px;
+  color: #fff;
+}
+
+.top h1 {
+  font-size: 18px;
+}
+
+.total {
+  text-align: right;
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock strong {
+  margin-left: 4px;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.clock.late strong {
+  color: #ffd23f;
+}
+
+.top div p {
+  font-size: 14px;
+}
+
+.total strong {
+  margin-left: 6px;
+  font-size: 28px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.stage canvas.off {
+  visibility: hidden;
+}
+
+.for-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .for-mouse {
+    display: none;
+  }
+  .for-touch {
+    display: revert;
+  }
+}
+
+.panel {
+  padding: 12px 16px 8px;
+  background: var(--steel);
+  border-top: 4px solid var(--steel-edge);
+}
+
+.panel > * {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--steel-edge);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.result h2 {
+  font-size: 20px;
+}
+
+.result h2 strong {
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  column-gap: 24px;
+  padding: 0;
+  list-style: none;
+  margin-block: 10px 14px;
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+
+.lists li {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.result.over h2 {
+  color: var(--accent);
+  font-size: 28px;
+}
+
+.result.over p {
+  margin-block: 4px 14px;
+}
+
+.fine {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.result .fine {
+  margin-bottom: 12px;
+}
+
+.lists a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.again .primary {
+  flex: 1;
+}
+
+.again a {
+  padding: 12px 8px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+}
+
+.intro > * {
+  margin-inline: 0;
+}
+
+.intro > div {
+  flex: 1 1 240px;
+  max-width: 620px;
+  line-height: 1.5;
+}
+
+.intro h2 {
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.chef {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  margin-top: -44px;
+}
+
+.source {
+  padding: 6px 16px max(8px, env(safe-area-inset-bottom));
+  background: var(--steel);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.source a {
+  color: inherit;
+}
+
+/* 걷고 쌓는 동안에는 화면을 게임에 다 내주고, 공모전 규칙인 출처만 한 줄 남깁니다. */
+.playing .source {
+  background: #1c5650;
+  color: #fff;
+}
+
+.lobby {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: max(14vh, env(safe-area-inset-top));
+  color: #fff;
+}
+
+/* 흐리게 깐 뷔페 사진. 가장자리의 흐림 자국은 화면 밖으로 밀어냅니다. */
+.lobby::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(16, 56, 51, 0.62), rgba(16, 56, 51, 0.62)),
+    url("/buffet.webp") center / cover;
+  filter: blur(7px);
+}
+
+.lobby > :not(.source) {
+  width: min(100% - 40px, 520px);
+}
+
+.lobby h1 {
+  font-size: clamp(36px, 9vw, 56px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  margin-block: 14px 28px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.search label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.search > div {
+  display: flex;
+  gap: 8px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+}
+
+.search input:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: 2px;
+}
+
+.lobby a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+
+.notice {
+  margin-block: 20px 8px;
+  line-height: 1.6;
+}
+
+.results {
+  margin-top: 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.results a {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 18px;
+  text-decoration: none;
+}
+
+.results a:hover b {
+  text-decoration: underline;
+}
+
+.lobby .source {
+  width: 100%;
+  margin-top: auto;
+}
+
+.lobby .source a {
+  color: inherit;
+}
+
+@media (max-width: 720px) {
+  .top {
+    grid-template-columns: 1fr auto;
+  }
+  .clock {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+  .panel {
+    padding-inline: 12px;
+  }
+}
